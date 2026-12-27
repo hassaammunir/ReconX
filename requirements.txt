@@ -1,0 +1,30 @@
+# --- UI ---
+PySide6>=6.7
+
+# --- Networking / async ---
+httpx[http2]>=0.27
+dnspython>=2.6
+
+# --- Parsing / analysis ---
+PyYAML>=6.0
+beautifulsoup4>=4.12
+jsbeautifier>=1.15
+esprima>=4.0.1
+cryptography>=42
+networkx>=3.2
+numpy>=1.26             # required by networkx graph layouts (Attack Surface Map)
+
+# --- Binary reverse engineering ---
+pefile>=2023.2.7
+pyelftools>=0.31
+capstone>=5.0
+
+# --- Reporting ---
+Jinja2>=3.1
+xhtml2pdf>=0.2.15
+
+# --- Optional (install if available on your platform) ---
+# yara-python>=4.5      # YARA rule scanning (apt install python3-yara on Kali)
+
+# --- Testing ---
+pytest>=8

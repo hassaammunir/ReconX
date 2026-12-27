@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReconX Security Assessment — {{ a.project_name }} #{{ a.id }}</title>
+<style>
+  {% if pdf %}
+  @page { size: a4 portrait; margin: 1.6cm 1.4cm 1.6cm 1.4cm;
+          @frame footer { -pdf-frame-content: footer; bottom: 0.6cm; margin-left: 1.4cm; margin-right: 1.4cm; height: 0.8cm; } }
+  body { font-family: Helvetica; font-size: 9pt; color: #1d2430; }
+  {% else %}
+  body { font-family: "Segoe UI", Inter, Helvetica, Arial, sans-serif; font-size: 14px; color: #1d2430;
+         max-width: 1180px; margin: 0 auto; padding: 32px; background: #f5f7fa; }
+  .card { background: #fff; border-radius: 10px; padding: 22px 26px; margin-bottom: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  details summary { cursor: pointer; }
+  {% endif %}
+  h1 { font-size: 22pt; margin: 0; color: #0b1220; }
+  h2 { font-size: 14pt; color: #0b1220; border-bottom: 2px solid #11c5a3; padding-bottom: 4px; margin-top: 22px; }
+  h3 { font-size: 11pt; margin: 14px 0 4px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px 0; }
+  th { background: #0f1b2d; color: #fff; text-align: left; padding: 5px 6px; font-size: 8.5pt; }
+  td { border-bottom: 1px solid #dde3ea; padding: 4px 6px; vertical-align: top; font-size: 8.5pt; word-wrap: break-word; }
+  .muted { color: #66717f; }
+  .sev { color: #fff; padding: 1px 6px; border-radius: 3px; font-weight: bold; font-size: 8pt; text-transform: uppercase; }
+  .cover { background: #0b1220; color: #fff; padding: 24px; {% if not pdf %}border-radius: 10px;{% endif %} }
+  .cover h1 { color: #fff; }
+  .accent { color: #11c5a3; }
+  .kpi td { text-align: center; border: none; }
+  .kpi .n { font-size: 18pt; font-weight: bold; }
+  pre { white-space: pre-wrap; word-wrap: break-word; background: #f0f3f6; padding: 6px; font-size: 7.5pt; font-family: Courier; }
+  .finding { border-left: 4px solid #ccc; padding: 4px 10px; margin: 10px 0; {% if pdf %}-pdf-keep-with-next: false;{% endif %} }
+  .bar td { border: none; padding: 0; height: 14px; }
+</style>
+</head>
+<body>
+
+<div class="cover {% if not pdf %}card{% endif %}">
+  <div class="accent" style="font-weight:bold; letter-spacing:2px;">RECONX · SECURITY ASSESSMENT REPORT</div>
+  <h1>{{ a.project_name }}</h1>
+  <div>Assessment #{{ a.id }} — {{ a.name }} · Mode: <b>{{ a.mode|upper }}</b> · Status: {{ a.status }}</div>
+  <div>Started {{ a.started_at }} UTC · Finished {{ a.finished_at or "n/a" }} UTC · Generated {{ generated }}</div>
+  <div style="margin-top:10px; font-size:16pt;">Overall risk: <b class="accent">{{ a.risk_rating or "n/a" }}</b>
+    ({{ "%.0f"|format(a.risk_score or 0) }}/100)</div>
+</div>
+
+<div class="{% if not pdf %}card{% endif %}">
+<h2>1. Executive summary</h2>
+{% for p in executive %}<p>{{ p|safe }}</p>{% endfor %}
+<table class="kpi"><tr>
+  {% for s in ["critical","high","medium","low","info"] %}
+  <td><div class="n" style="color:{{ sev_colors[s] }}">{{ sev_counts[s] }}</div><div class="muted">{{ s|capitalize }}</div></td>
+  {% endfor %}
+  <td><div class="n">{{ services|length }}</div><div class="muted">Services</div></td>
+  <td><div class="n">{{ subdomains|length }}</div><div class="muted">Subdomains</div></td>
+  <td><div class="n">{{ ips|length }}</div><div class="muted">IPs</div></td>
+</tr></table>
+{% if vulns %}
+<table class="bar"><tr>
+  {% for s in ["critical","high","medium","low","info"] %}{% if sev_pct[s] > 0 %}
+  <td style="background:{{ sev_colors[s] }}; width:{{ sev_pct[s] }}%;"></td>{% endif %}{% endfor %}
+</tr></table>
+{% endif %}
+</div>
+
+<div class="{% if not pdf %}card{% endif %}">
+<h2>2. Scope and methodology</h2>
+<table><tr><th>Target</th><th>Type</th><th>Authorized for active testing</th></tr>
+{% for t in targets %}<tr><td>{{ t.value }}</td><td>{{ t.type }}</td><td>{{ "yes" if t.authorized else "no (passive only)" }}</td></tr>{% endfor %}
+</table>
+<h3>Assessment modules</h3>
+<table><tr><th>Module</th><th>Status</th><th>Items</th><th>Notes</th></tr>
+{% for m in modules %}<tr><td>{{ m.module }}</td><td>{{ m.status }}</td><td>{{ m["items"] }}</td><td class="muted">{{ m.message }}</td></tr>{% endfor %}
+</table>
+<p class="muted">Risk scores combine severity/CVSS, detection confidence, internet exposure, exploit intelligence
+(CISA KEV, FIRST EPSS) and corroborating evidence. Findings reported by several independent sources were merged and
+their confidence increased.</p>
+</div>
+
+<div class="{% if not pdf %}card{% endif %}">
+<h2>3. Risk assessment</h2>
+{% if asset_risk %}
+<h3>Highest-risk assets</h3>
+<table><tr><th>Asset</th><th>IP</th><th>Risk (0-10)</th><th>Findings</th><th>CDN</th></tr>
+{% for r in asset_risk %}<tr><td>{{ r.subject }}</td><td>{{ r.data.ip }}</td><td><b>{{ r.data.risk }}</b></td><td>{{ r.data.findings }}</td><td>{{ "yes" if r.data.cdn else "" }}</td></tr>{% endfor %}
+</table>{% endif %}
+{% if chains %}
+<h3>Attack chains</h3>
+<table><tr><th>Risk</th><th>Path from registered target to weakness</th></tr>
+{% for c in chains %}<tr><td><b>{{ c.data.risk }}</b></td><td>{% for s in c.data.steps %}{{ s.value }}{% if not loop.last %} → {% endif %}{% endfor %}</td></tr>{% endfor %}
+</table>{% endif %}
+{% if systemic %}
+<h3>Systemic issues</h3>
+<table><tr><th>Issue</th><th>Severity</th><th>Affected assets</th></tr>
+{% for s in systemic %}<tr><td>{{ s.data.title }}</td><td>{{ s.data.severity }}</td><td>{{ s.data.assets|join(", ") }}</td></tr>{% endfor %}
+</table>{% endif %}
+{% if owasp %}
+<h3>OWASP Top 10 mapping</h3>
+<table><tr><th>Category</th><th>Findings</th></tr>
+{% for cat, n in owasp %}<tr><td>{{ cat }}</td><td>{{ n }}</td></tr>{% endfor %}</table>{% endif %}
+</div>
+
+<div class="{% if not pdf %}card{% endif %}">
+<h2>4. Discovered assets</h2>
+<h3>Domains</h3>
+<table><tr><th>Domain</th><th>Source</th></tr>{% for d in domains %}<tr><td>{{ d.name }}</td><td>{{ d.source }}</td></tr>{% endfor %}</table>
+{% for w in whois %}<p class="muted">RDAP {{ w.subject }}: registrar {{ w.data.registrar }}, expires {{ w.data.events.expiration }}, NS {{ w.data.nameservers|join(", ") }}</p>{% endfor %}
+<h3>Subdomains ({{ subdomains|length }})</h3>
+<table><tr><th>Name</th><th>IPs</th><th>CNAME</th><th>Sources</th></tr>
+{% for s in subdomains[:400] %}<tr><td>{{ s.name }}</td><td>{{ s.ips }}</td><td>{{ s.cname }}</td><td class="muted">{{ s.sources }}</td></tr>{% endfor %}</table>
+<h3>IP addresses</h3>
+<table><tr><th>IP</th><th>PTR</th><th>ASN</th><th>Organisation</th><th>Country</th><th>Hostnames</th></tr>
+{% for i in ips %}<tr><td>{{ i.address }}</td><td>{{ i.ptr }}</td><td>{{ i.asn }}</td><td>{{ i.asn_org }}</td><td>{{ i.country }}</td><td>{{ i.hostnames }}</td></tr>{% endfor %}</table>
+</div>
+
+<div class="{% if not pdf %}card{% endif %}">
+<h2>5. Network services</h2>
+<table><tr><th>IP</th><th>Port</th><th>Service</th><th>Product</th><th>Version</th><th>Source</th></tr>
+{% for s in services %}<tr><td>{{ s.ip }}</td><td>{{ s.port }}/{{ s.protocol }}</td><td>{{ s.service }}</td><td>{{ s.product }}</td><td>{{ s.version }}</td><td class="muted">{{ s.source }}</td></tr>{% endfor %}</table>
+<h3>Web endpoints</h3>
+<table><tr><th>URL</th><th>Status</th><th>Title</th><th>Server</th><th>Headers score</th><th>Technologies</th></tr>
+{% for w in web %}<tr><td>{{ w.url }}</td><td>{{ w.status }}</td><td>{{ w.title }}</td><td>{{ w.server }}</td><td>{{ w.header_score }}/100</td>
+<td>{% for t in w.technologies_json|fromjson %}{{ t.name }} {{ t.version }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}</table>
+{% if tls %}<h3>TLS</h3>
+<table><tr><th>Endpoint</th><th>Grade</th><th>Protocols</th><th>Issuer</th><th>Expires</th><th>Key</th></tr>
+{% for t in tls %}<tr><td>{{ t.host }}:{{ t.port }}</td><td><b>{{ t.grade }}</b></td><td>{{ t.protocols }}</td><td>{{ t.issuer }}</td><td>{{ t.not_after[:10] }} ({{ t.days_left }} d)</td><td>{{ t.key_info }}</td></tr>{% endfor %}</table>{% endif %}
+</div>
+
+<div class="{% if not pdf %}card{% endif %}">
+<h2>6. Vulnerability findings ({{ vulns|length }})</h2>
+<table><tr><th>#</th><th>Severity</th><th>Risk</th><th>Finding</th><th>Asset</th><th>CVE / CWE</th><th>Confidence</th></tr>
+{% for v in vulns %}<tr><td>{{ loop.index }}</td><td><span class="sev" style="background:{{ sev_colors[v.severity] }}">{{ v.severity }}</span></td>
+<td>{{ v.risk_score }}</td><td>{{ v.title }}</td><td>{{ v.asset }}</td><td>{{ v.cve }} {{ v.cwe }}</td><td>{{ (v.confidence*100)|round|int }}%</td></tr>{% endfor %}
+</table>
+
+{% for v in vulns if v.severity != "info" %}
+<div class="finding" style="border-left-color:{{ sev_colors[v.severity] }}">
+  <h3>{{ loop.index }}. {{ v.title }}</h3>
+  <div><span class="sev" style="background:{{ sev_colors[v.severity] }}">{{ v.severity }}</span>
+   Risk {{ v.risk_score }}/10 · Confidence {{ (v.confidence*100)|round|int }}%{% if v.cvss %} · CVSS {{ v.cvss }}{% endif %}
+   {% if v.cve %} · {{ v.cve }}{% endif %}{% if v.cwe %} · {{ v.cwe }}{% endif %} · {{ v.category }}</div>
+  <div class="muted">Asset: {{ v.asset }} · Detected by: {{ v.sources }}</div>
+  <p>{{ v.description }}</p>
+  {% if v.remediation %}<p><b>Remediation:</b> {{ v.remediation }}</p>{% endif %}
+  {% if v.evidence %}<b>Evidence</b>
+  {% for e in v.evidence %}<pre>[{{ e.kind }}] {{ e.content[:1200] }}</pre>{% endfor %}{% endif %}
+  {% if v.references %}<div class="muted">References: {% for r in v.references %}{{ r }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% endfor %}
+</div>
+
+<div class="{% if not pdf %}card{% endif %}">
+<h2>7. Historical comparison</h2>
+{% if prev %}
+<p>Compared with assessment #{{ prev.id }} ({{ prev.name }}, {{ prev.started_at }}).</p>
+<table><tr><th>Change</th><th>Count</th></tr>{% for k, n in change_summary.items() %}<tr><td>{{ k.replace("_", " ") }}</td><td>{{ n }}</td></tr>{% endfor %}</table>
+<table><tr><th>Event</th><th>Asset</th><th>Details</th><th>Severity</th></tr>
+{% for e in changes[:300] %}<tr><td>{{ e.event_type }}</td><td>{{ e.asset }}</td><td>{{ e.details }}</td><td>{{ e.severity }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">This is the first assessment of the project; it is the baseline for future comparisons.</p>{% endif %}
+</div>
+
+<div id="footer" class="muted" style="font-size:7.5pt;">ReconX · {{ a.project_name }} · Assessment #{{ a.id }} · Confidential{% if pdf %} · page <pdf:pagenumber>{% endif %}</div>
+</body>
+</html>
